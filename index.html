@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<!--
+  共振猎手 - 完全独立版 v1.1
+  新增：颜色方案选择、积分等级调整、用户注册
+  @copyright © 2026 共振猎手. All Rights Reserved.
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>共振猎手 - 完整功能版 v1.1</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #141414; color: rgba(255,255,255,0.85); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    .layout { display: flex; min-height: 100vh; }
+    .sider { width: 200px; background: #001529; padding: 16px 0; display: flex; flex-direction: column; position: fixed; left: 0; top: 0; bottom: 0; }
+    .logo { height: 32px; margin: 0 16px 16px; background: rgba(255,255,255,0.2); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 16px; }
+    .menu-item { padding: 12px 24px; color: rgba(255,255,255,0.65); cursor: pointer; transition: all 0.3s; }
+    .menu-item:hover { color: white; background: rgba(255,255,255,0.1); }
+    .menu-item.active { color: #1677ff; background: rgba(22,119,255,0.1); border-right: 3px solid #1677ff; }
+    .content { flex: 1; margin-left: 200px; display: flex; flex-direction: column; }
+    .header { background: #1a1a1a; padding: 16px 24px; border-bottom: 1px solid #303030; display: flex; justify-content: space-between; align-items: center; }
+    .main-content { flex: 1; padding: 24px; overflow-y: auto; }
+    .card { background: #1a1a1a; border: 1px solid #303030; border-radius: 8px; padding: 24px; margin-bottom: 16px; }
+    .stat-card { background: #141414; border: 1px solid #303030; border-radius: 8px; padding: 16px; text-align: center; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { background: #141414; color: rgba(255,255,255,0.85); padding: 12px; text-align: left; border-bottom: 1px solid #303030; }
+    td { padding: 12px; border-bottom: 1px solid #303030; }
+    .btn { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; margin: 4px; }
+    .btn-primary { background: #1677ff; color: white; }
+    .btn-primary:hover { background: #4096ff; }
+    .btn-danger { background: #ff4d4f; color: white; }
+    input, select { background: #141414; border: 1px solid #303030; color: rgba(255,255,255,0.85); padding: 8px 12px; border-radius: 4px; margin: 4px; }
+    h1, h2, h3, h4 { margin-bottom: 16px; }
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; }
+    .modal.active { display: flex; align-items: center; justify-content: center; }
+    .modal-content { background: #1a1a1a; border: 1px solid #303030; border-radius: 8px; padding: 24px; width: 90%; max-width: 500px; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .close-btn { background: none; border: none; color: rgba(255,255,255,0.45); font-size: 20px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // ============ 模拟数据生成器（内嵌）============
+    const SYMBOLS = [
+      'BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'DOGEUSDT',
+      'ADAUSDT', 'XRPUSDT', 'MATICUSDT', 'DOTUSDT', 'AVAXUSDT',
+      'LINKUSDT', 'UNIUSDT', 'ATOMUSDT', 'LTCUSDT', 'FILUSDT',
+    ];
+
+    const BASE_PRICES = {
+      'BTCUSDT': 65000, 'ETHUSDT': 3500, 'BNBUSDT': 600, 'SOLUSDT': 150,
+      'DOGEUSDT': 0.15, 'ADAUSDT': 0.45, 'XRPUSDT': 0.52, 'MATICUSDT': 0.75,
+      'DOTUSDT': 7.5, 'AVAXUSDT': 35, 'LINKUSDT': 18, 'UNIUSDT': 8,
+      'ATOMUSDT': 12, 'LTCUSDT': 100, 'FILUSDT': 6,
+    };
+
+    const generateMockTicker = (symbol, colorScheme) => {
+      const basePrice = BASE_PRICES[symbol] || 100;
+      const changePercent = (Math.random() - 0.5) * 10;
+      const price = basePrice * (1 + changePercent / 100);
+      const open = basePrice;
+      const high = price * (1 + Math.random() * 0.02);
+      const low = price * (1 - Math.random() * 0.02);
+      const volume = Math.random() * 1000000 + 100000;
+      
+      return {
+        symbol: symbol,
+        price: parseFloat(price.toFixed(2)),
+        priceChange: parseFloat((price - open).toFixed(2)),
+        priceChangePercent: parseFloat(changePercent.toFixed(2)),
+        volume: parseFloat(volume.toFixed(2)),
+        quoteVolume: parseFloat((volume * price).toFixed(2)),
+        high: parseFloat(high.toFixed(2)),
+        low: parseFloat(low.toFixed(2)),
+      };
+    };
+
+    const generateAllTickers = (colorScheme) => {
+      return SYMBOLS.map(s => generateMockTicker(s, colorScheme))
+        .sort((a, b) => b.quoteVolume - a.quoteVolume);
+    };
+
+    // ============ 主应用 ============
+    function App() {
+      const [currentPage, setCurrentPage] = useState('market');
+      const [tickers, setTickers] = useState([]);
+      const [colorScheme, setColorScheme] = useState('a-share'); // 'a-share' or 'crypto'
+      const [isRegistered, setIsRegistered] = useState(false);
+      const [showRegister, setShowRegister] = useState(false);
+
+      // 初始化数据
+      useEffect(() => {
+        setTickers(generateAllTickers(colorScheme));
+      }, [colorScheme]);
+
+      // 刷新数据
+      const refreshData = () => {
+        setTickers(generateAllTickers(colorScheme));
+      };
+
+      // 颜色方案切换
+      const toggleColorScheme = () => {
+        setColorScheme(prev => prev === 'a-share' ? 'crypto' : 'a-share');
+      };
+
+      // 根据颜色方案获取CSS类名
+      const getColorClass = (isPositive) => {
+        if (colorScheme === 'a-share') {
+          // A股标准：涨=红，跌=绿
+          return isPositive ? 'positive' : 'negative';
+        } else {
+          // 币圈标准：涨=绿，跌=红
+          return isPositive ? 'negative' : 'positive';
+        }
+      };
+
+      return (
+        <div className="layout">
+          {/* 侧边栏 */}
+          <div className="sider">
+            <div className="logo">🎯 共振猎手</div>
+            {[
+              { key: 'market', icon: '📈', label: '行情中心' },
+              { key: 'strategy', icon: '🎯', label: '策略信号' },
+              { key: 'trade', icon: '💰', label: '交易管理' },
+              { key: 'stats', icon: '📊', label: '数据统计' },
+              { key: 'user', icon: '👤', label: '用户中心' },
+            ].map(item => (
+              <div
+                key={item.key}
+                className={`menu-item ${currentPage === item.key ? 'active' : ''}`}
+                onClick={() => setCurrentPage(item.key)}
+              >
+                {item.icon} {item.label}
+              </div>
+            ))}
+            <div style={{ marginTop: 'auto', padding: 16, borderTop: '1px solid #303030', fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>
+              颜色方案: {colorScheme === 'a-share' ? 'A股标准' : '币圈标准'}<br/>
+              v1.1
+            </div>
+          </div>
+
+          {/* 主内容区 */}
+          <div className="content">
+            <div className="header">
+              <h1>
+                {currentPage === 'market' && '📈 行情中心'}
+                {currentPage === 'strategy' && '🎯 策略信号'}
+                {currentPage === 'trade' && '💰 交易管理'}
+                {currentPage === 'stats' && '📊 数据统计'}
+                {currentPage === 'user' && '👤 用户中心'}
+              </h1>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                {/* 颜色方案切换按钮 */}
+                <button 
+                  className="btn btn-default" 
+                  onClick={toggleColorScheme}
+                  title={colorScheme === 'a-share' ? '当前：A股标准（涨=红，跌=绿）' : '当前：币圈标准（涨=绿，跌=红）'}
+                >
+                  🎨 {colorScheme === 'a-share' ? 'A股标准' : '币圈标准'}
+                </button>
+                <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>
+                  {new Date().toLocaleString('zh-CN')}
+                </span>
+              </div>
+            </div>
+            <div className="main-content">
+              {currentPage === 'market' && <MarketPage tickers={tickers} onRefresh={refreshData} getColorClass={getColorClass} />}
+              {currentPage === 'strategy' && <StrategyPage />}
+              {currentPage === 'trade' && <TradePage getColorClass={getColorClass} />}
+              {currentPage === 'stats' && <StatsPage />}
+              {currentPage === 'user' && <UserPage 
+                isRegistered={isRegistered} 
+                onRegister={() => setShowRegister(true)} 
+              />}
+            </div>
+          </div>
+
+          {/* 注册弹窗 */}
+          {showRegister && (
+            <RegisterModal 
+              onClose={() => setShowRegister(false)}
+              onSuccess={() => {
+                setIsRegistered(true);
+                setShowRegister(false);
+              }}
+            />
+          )}
+        </div>
+      );
+    }
+
+    // ============ 注册弹窗 ============
+    const RegisterModal = ({ onClose, onSuccess }) => {
+      const [formData, setFormData] = useState({
+        username: '',
+        email: '',
+        password: '',
+        confirmPassword: '',
+      });
+      const [error, setError] = useState('');
+
+      const handleSubmit = () => {
+        if (!formData.username || !formData.email || !formData.password) {
+          setError('请填写所有必填项');
+          return;
+        }
+        if (formData.password !== formData.confirmPassword) {
+          setError('两次输入的密码不一致');
+          return;
+        }
+        // 模拟注册成功
+        alert('✅ 注册成功！\n\n欢迎加入共振猎手！');
+        onSuccess();
+      };
+
+      return (
+        <div className="modal active">
+          <div className="modal-content">
+            <div className="modal-header">
+              <h3>📝 用户注册</h3>
+              <button className="close-btn" onClick={onClose}>×</button>
+            </div>
+            {error && (
+              <div style={{ background: 'rgba(255,77,79,0.1)', border: '1px solid #ff4d4f', color: '#ff4d4f', padding: 12, borderRadius: 4, marginBottom: 16 }}>
+                {error}
+              </div>
+            )}
+            <div style={{ marginBottom: 12 }}>
+              <label>用户名 *</label><br/>
+              <input 
+                style={{ width: '100%' }}
+                value={formData.username}
+                onChange={e => setFormData({...formData, username: e.target.value})}
+                placeholder="请输入用户名"
+              />
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <label>邮箱 *</label><br/>
+              <input 
+                style={{ width: '100%' }}
+                type="email"
+                value={formData.email}
+                onChange={e => setFormData({...formData, email: e.target.value})}
+                placeholder="请输入邮箱"
+              />
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <label>密码 *</label><br/>
+              <input 
+                style={{ width: '100%' }}
+                type="password"
+                value={formData.password}
+                onChange={e => setFormData({...formData, password: e.target.value})}
+                placeholder="请输入密码"
+              />
+            </div>
+            <div style={{ marginBottom: 16 }}>
+              <label>确认密码 *</label><br/>
+              <input 
+                style={{ width: '100%' }}
+                type="password"
+                value={formData.confirmPassword}
+                onChange={e => setFormData({...formData, confirmPassword: e.target.value})}
+                placeholder="请再次输入密码"
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button className="btn btn-default" onClick={onClose}>取消</button>
+              <button className="btn btn-primary" onClick={handleSubmit}>注册</button>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // ============ 行情中心页面 ============
+    const MarketPage = ({ tickers, onRefresh, getColorClass }) => {
+      const [search, setSearch] = useState('');
+
+      const filteredTickers = tickers.filter(t => 
+        t.symbol.toLowerCase().includes(search.toLowerCase())
+      );
+
+      return (
+        <div>
+          <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between' }}>
+            <input
+              placeholder="搜索交易对..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              style={{ width: 300 }}
+            />
+            <button className="btn btn-primary" onClick={onRefresh}>
+              🔄 刷新数据
+            </button>
+          </div>
+
+          <div className="card">
+            <h3>行情列表 (共 {filteredTickers.length} 个)</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>交易对</th>
+                  <th>价格 (USDT)</th>
+                  <th>涨跌额</th>
+                  <th>涨跌幅</th>
+                  <th>24h最高</th>
+                  <th>24h最低</th>
+                  <th>24h成交量</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredTickers.map((t, i) => (
+                  <tr key={i}>
+                    <td><strong>{t.symbol}</strong></td>
+                    <td>${t.price.toFixed(2)}</td>
+                    <td className={getColorClass(t.priceChange >= 0)}>
+                      {t.priceChange >= 0 ? '+' : ''}{t.priceChange.toFixed(2)}
+                    </td>
+                    <td className={getColorClass(t.priceChangePercent >= 0)}>
+                      {t.priceChangePercent >= 0 ? '+' : ''}{t.priceChangePercent.toFixed(2)}%
+                    </td>
+                    <td>${t.high.toFixed(2)}</td>
+                    <td>${t.low.toFixed(2)}</td>
+                    <td>{t.volume.toFixed(0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    };
+
+    // ============ 策略信号页面 ============
+    const StrategyPage = () => {
+      const [analyzing, setAnalyzing] = useState(false);
+      const [result, setResult] = useState(null);
+
+      const handleAnalyze = () => {
+        setAnalyzing(true);
+        setResult(null);
+        setTimeout(() => {
+          setAnalyzing(false);
+          setResult({
+            symbol: 'BTCUSDT',
+            score: Math.floor(Math.random() * 30) + 70,
+            resonance: '4周期共振（强信号）',
+            suggestion: Math.random() > 0.5 ? '做多' : '做空',
+          });
+        }, 2000);
+      };
+
+      return (
+        <div>
+          <div className="grid">
+            <div className="stat-card">
+              <h3>今日信号</h3>
+              <p style={{ fontSize: 32, color: '#1677ff' }}>12</p>
+            </div>
+            <div className="stat-card">
+              <h3>多周期共振</h3>
+              <p style={{ fontSize: 32, color: '#52c41a' }}>5</p>
+            </div>
+            <div className="stat-card">
+              <h3>平均评分</h3>
+              <p style={{ fontSize: 32, color: '#faad14' }}>78</p>
+            </div>
+          </div>
+
+          <div className="card">
+            <h3>开始分析</h3>
+            <div style={{ marginTop: 16 }}>
+              <input placeholder="输入交易对，如 BTCUSDT" defaultValue="BTCUSDT" style={{ width: 300 }} />
+              <button 
+                className="btn btn-primary" 
+                onClick={handleAnalyze}
+                disabled={analyzing}
+              >
+                {analyzing ? '⏳ 分析中...' : '🎯 开始分析'}
+              </button>
+            </div>
+
+            {result && (
+              <div className="card" style={{ marginTop: 16, background: '#141414' }}>
+                <h4>✅ 分析完成</h4>
+                <p><strong>交易对：</strong>{result.symbol}</p>
+                <p><strong>评分：</strong><span style={{ color: result.score >= 80 ? '#52c41a' : '#faad14' }}>{result.score}/100</span></p>
+                <p><strong>共振类型：</strong>{result.resonance}</p>
+                <p><strong>建议：</strong><span className={result.suggestion === '做多' ? 'positive' : 'negative'}>{result.suggestion}</span></p>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    // ============ 交易管理页面 ============
+    const TradePage = ({ getColorClass }) => {
+      return (
+        <div>
+          <div className="grid">
+            <div className="stat-card">
+              <h3>当前持仓</h3>
+              <p style={{ fontSize: 32, color: '#1677ff' }}>3</p>
+            </div>
+            <div className="stat-card">
+              <h3>今日盈亏</h3>
+              <p style={{ fontSize: 32, color: '#52c41a' }}>+$1,250</p>
+            </div>
+            <div className="stat-card">
+              <h3>累计收益</h3>
+              <p style={{ fontSize: 32, color: '#52c41a' }}>$45,800</p>
+            </div>
+          </div>
+
+          <div className="card">
+            <h3>快速开仓</h3>
+            <div style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', alignItems: 'center' }}>
+              <input placeholder="交易对" defaultValue="BTCUSDT" style={{ width: 150 }} />
+              <select style={{ width: 100 }}>
+                <option>做多</option>
+                <option>做空</option>
+              </select>
+              <input placeholder="入场价" type="number" defaultValue="65000" style={{ width: 120 }} />
+              <input placeholder="数量" type="number" defaultValue="0.1" style={{ width: 100 }} />
+              <input placeholder="止损价" type="number" defaultValue="63000" style={{ width: 120 }} />
+              <input placeholder="止盈价" type="number" defaultValue="68000" style={{ width: 120 }} />
+              <button className="btn btn-primary">📊 开仓</button>
+            </div>
+          </div>
+
+          <div className="card">
+            <h3>当前持仓</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>交易对</th>
+                  <th>方向</th>
+                  <th>入场价</th>
+                  <th>当前价</th>
+                  <th>盈亏</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>BTCUSDT</td>
+                  <td className="positive">做多</td>
+                  <td>$65,000</td>
+                  <td>$66,500</td>
+                  <td className="positive">+$1,500</td>
+                  <td><button className="btn btn-danger" style={{ padding: '4px 12px', fontSize: 12 }}>平仓</button></td>
+                </tr>
+                <tr>
+                  <td>ETHUSDT</td>
+                  <td className="negative">做空</td>
+                  <td>$3,500</td>
+                  <td>$3,450</td>
+                  <td className="positive">+$50</td>
+                  <td><button className="btn btn-danger" style={{ padding: '4px 12px', fontSize: 12 }}>平仓</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    };
+
+    // ============ 数据统计页面 ============
+    const StatsPage = () => {
+      return (
+        <div>
+          <div className="grid">
+            <div className="stat-card">
+              <h3>总交易次数</h3>
+              <p style={{ fontSize: 32 }}>156</p>
+            </div>
+            <div className="stat-card">
+              <h3>胜率</h3>
+              <p style={{ fontSize: 32, color: '#52c41a' }}>68%</p>
+            </div>
+            <div className="stat-card">
+              <h3>总盈利</h3>
+              <p style={{ fontSize: 32, color: '#52c41a' }}>$45,800</p>
+            </div>
+          </div>
+
+          <div className="card">
+            <h3>📊 量化盈亏排行榜 (Top 10)</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>排名</th>
+                  <th>交易员</th>
+                  <th>收益率</th>
+                  <th>总盈利</th>
+                  <th>胜率</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { rank: 1, name: '张三', return: '258%', profit: '$128,500', winRate: '75%' },
+                  { rank: 2, name: '李四', return: '195%', profit: '$97,800', winRate: '71%' },
+                  { rank: 3, name: '王五', return: '163%', profit: '$81,200', winRate: '69%' },
+                  { rank: 4, name: '赵六', return: '142%', profit: '$68,400', winRate: '67%' },
+                  { rank: 5, name: '钱七', return: '128%', profit: '$59,200', winRate: '65%' },
+                ].map(t => (
+                  <tr key={t.rank}>
+                    <td>
+                      {t.rank === 1 ? '🥇' : t.rank === 2 ? '🥈' : t.rank === 3 ? '🥉' : t.rank}
+                    </td>
+                    <td>{t.name}</td>
+                    <td className="positive">{t.return}</td>
+                    <td className="positive">{t.profit}</td>
+                    <td className="positive">{t.winRate}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    };
+
+    // ============ 用户中心页面 ============
+    const UserPage = ({ isRegistered, onRegister }) => {
+      const [points, setPoints] = useState(500);
+      const [shareCount, setShareCount] = useState(0);
+      
+      const handleShare = () => {
+        const newPoints = points + 50;
+        setPoints(newPoints);
+        setShareCount(shareCount + 1);
+        alert(`✅ 分享成功！\n\n+50 积分\n当前积分: ${newPoints}\n\n等级: ${
+          newPoints >= 10000 ? '🏅 钻石分享者' : 
+          newPoints >= 3000 ? '🥇 金牌分享者' : 
+          newPoints >= 1000 ? '🥈 银牌分享者' : '🥉 铜牌分享者'
+        }`);
+      };
+
+      return (
+        <div>
+          {!isRegistered && (
+            <div className="card" style={{ background: 'rgba(22,119,255,0.1)', border: '1px solid #1677ff' }}>
+              <h3>👋 欢迎使用共振猎手</h3>
+              <p style={{ marginBottom: 16 }}>请先注册账号，享受完整功能！</p>
+              <button className="btn btn-primary" onClick={onRegister}>📝 立即注册</button>
+            </div>
+          )}
+
+          <div className="grid">
+            <div className="stat-card">
+              <h3>当前积分</h3>
+              <p style={{ fontSize: 32, color: '#faad14' }}>{points}</p>
+            </div>
+            <div className="stat-card">
+              <h3>等级</h3>
+              <p style={{ fontSize: 24 }}>
+                {points >= 10000 ? '🏅 钻石分享者' : 
+                 points >= 3000 ? '🥇 金牌分享者' : 
+                 points >= 1000 ? '🥈 银牌分享者' : '🥉 铜牌分享者'}
+              </p>
+            </div>
+            <div className="stat-card">
+              <h3>分享次数</h3>
+              <p style={{ fontSize: 32 }}>{shareCount}</p>
+            </div>
+          </div>
+
+          <div className="card">
+            <h3>📣 分享有奖</h3>
+            <p style={{ marginBottom: 16 }}>分享共振猎手给好友，每次获得50积分奖励！</p>
+            <button className="btn btn-primary" onClick={handleShare}>
+              📤 分享给好友 (+50积分)
+            </button>
+          </div>
+
+          <div className="card">
+            <h3>👤 个人信息</h3>
+            <div style={{ marginTop: 16 }}>
+              <div style={{ marginBottom: 12 }}>
+                <label>用户名: </label><br/>
+                <input defaultValue="Trader001" style={{ width: 300 }} />
+              </div>
+              <div style={{ marginBottom: 12 }}>
+                <label>邮箱: </label><br/>
+                <input defaultValue="trader001@example.com" style={{ width: 300 }} />
+              </div>
+              <button className="btn btn-primary">保存修改</button>
+            </div>
+          </div>
+
+          <div className="card">
+            <h3>🏆 等级权益</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>等级</th>
+                  <th>所需积分</th>
+                  <th>权益</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>🥉 铜牌分享者</td>
+                  <td>0</td>
+                  <td>基础功能</td>
+                </tr>
+                <tr>
+                  <td>🥈 银牌分享者</td>
+                  <td>1,000</td>
+                  <td>高级图表功能7天</td>
+                </tr>
+                <tr>
+                  <td>🥇 金牌分享者</td>
+                  <td>3,000</td>
+                  <td>高级图表功能30天 + 优先级支持</td>
+                </tr>
+                <tr>
+                  <td>🏅 钻石分享者</td>
+                  <td>10,000</td>
+                  <td>所有功能永久免费 + 1对1指导</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
